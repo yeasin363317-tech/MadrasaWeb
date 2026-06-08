@@ -1,15 +1,128 @@
 import { useState } from 'react';
-import { Plus, Edit2, Trash2, X, Check, Eye, EyeOff, Send } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Check, Eye, EyeOff, Send, ChevronDown } from 'lucide-react';
 import AdminLayout from '@/components/layout/AdminLayout';
 import { useData } from '@/contexts/DataContext';
 import { generateId } from '@/lib/storage';
 import { toast } from 'sonner';
+import { createPortal } from 'react-dom';
 import type { Result, ResultEntry } from '@/types';
 
+// ────────────────────────────────────────────────────────────────────────────
+// View Result Modal
+// ────────────────────────────────────────────────────────────────────────────
+function ViewResultModal({ result, onClose }: { result: Result; onClose: () => void }) {
+  const totalObtained = result.entries.reduce((s, e) => s + Number(e.marks), 0);
+  const totalMax = result.entries.reduce((s, e) => s + Number(e.totalMarks), 0);
+  const pct = totalMax > 0 ? Math.round((totalObtained / totalMax) * 100) : 0;
+
+  const grade = pct >= 80 ? 'A+' : pct >= 70 ? 'A' : pct >= 60 ? 'A-' : pct >= 50 ? 'B' : pct >= 40 ? 'C' : pct >= 33 ? 'D' : 'F';
+
+  return createPortal(
+    <div
+      className="fixed inset-0 bg-black/50 z-[9999] flex items-center justify-center p-4"
+      onClick={onClose}
+      style={{ animation: 'page-fade-in 200ms ease both' }}
+    >
+      <div
+        className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl"
+        onClick={e => e.stopPropagation()}
+        style={{ animation: 'page-fade-in 220ms ease 30ms both' }}
+      >
+        {/* Header */}
+        <div className="sticky top-0 bg-white border-b border-border px-6 py-4 flex items-center justify-between z-10">
+          <h3 className="font-bold text-base">Result Details</h3>
+          <button onClick={onClose} className="p-1.5 hover:bg-secondary rounded-lg">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          {/* Student info */}
+          <div className="bg-secondary rounded-xl p-4 space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground font-medium">শিক্ষার্থীর নাম</span>
+              <span className="font-bold text-foreground">{result.studentName_bn || '—'}</span>
+            </div>
+            {result.studentName_en && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground font-medium">Student Name (EN)</span>
+                <span className="font-semibold text-foreground">{result.studentName_en}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground font-medium">ক্লাস</span>
+              <span className="font-semibold text-foreground">{result.className || '—'}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground font-medium">রোল নম্বর</span>
+              <span className="font-semibold text-foreground">{result.roll}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground font-medium">Status</span>
+              <span className={result.published ? 'badge-green' : 'badge-yellow'}>
+                {result.published ? 'Published' : 'Draft'}
+              </span>
+            </div>
+          </div>
+
+          {/* Marks table */}
+          {result.entries.length > 0 ? (
+            <div className="rounded-xl border border-border overflow-hidden">
+              <div className="bg-secondary px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                বিষয়ভিত্তিক নম্বর
+              </div>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-secondary/50 border-b border-border">
+                    <th className="text-left px-4 py-2 font-semibold text-muted-foreground">বিষয়</th>
+                    <th className="text-center px-4 py-2 font-semibold text-muted-foreground">প্রাপ্ত</th>
+                    <th className="text-center px-4 py-2 font-semibold text-muted-foreground">পূর্ণমান</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {result.entries.map((entry, i) => (
+                    <tr key={i} className="hover:bg-secondary/30">
+                      <td className="px-4 py-2.5 font-medium">{entry.subject || '—'}</td>
+                      <td className="px-4 py-2.5 text-center font-bold text-primary">{entry.marks}</td>
+                      <td className="px-4 py-2.5 text-center text-muted-foreground">{entry.totalMarks}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {/* Summary row */}
+              <div className="bg-primary/5 px-4 py-3 flex items-center justify-between border-t border-border">
+                <span className="text-sm font-bold text-foreground">মোট নম্বর</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-base font-bold text-primary">{totalObtained} / {totalMax}</span>
+                  <span className="badge-green">{pct}%</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary text-primary-foreground">{grade}</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-center text-sm text-muted-foreground py-4 bg-secondary rounded-xl">
+              কোনো বিষয় যোগ করা হয়নি।
+            </p>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Main Component
+// ────────────────────────────────────────────────────────────────────────────
 export default function AdminResults() {
   const { data, saveResult, deleteResult, toggleResultPublished } = useData();
+
+  // Active class tab for filtering — '' means "All"
+  const [activeClassId, setActiveClassId] = useState<string>('');
+
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Result | null>(null);
+  const [viewing, setViewing] = useState<Result | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     studentName_bn: '', studentName_en: '', classId: '', roll: '', entries: [] as ResultEntry[],
@@ -20,11 +133,29 @@ export default function AdminResults() {
   const [publishClassId, setPublishClassId] = useState('');
   const [publishing, setPublishing] = useState(false);
 
+  // Classes sorted by order
+  const sortedClasses = [...data.classes].sort((a, b) => a.order - b.order);
+
+  // Results filtered by active class tab
+  const filteredResults = activeClassId
+    ? data.results.filter(r => r.classId === activeClassId)
+    : data.results;
+
+  // Classes that actually have results
+  const classesWithResults = sortedClasses.filter(cls =>
+    data.results.some(r => r.classId === cls.id)
+  );
+
   const openAdd = () => {
     setEditing(null);
-    setForm({ studentName_bn: '', studentName_en: '', classId: '', roll: '', entries: [] });
+    setForm({
+      studentName_bn: '', studentName_en: '',
+      classId: activeClassId || '',
+      roll: '', entries: [],
+    });
     setShowForm(true);
   };
+
   const openEdit = (r: Result) => {
     setEditing(r);
     setForm({
@@ -35,7 +166,7 @@ export default function AdminResults() {
     setShowForm(true);
   };
 
-  // Entry management — marks stored as string internally for free typing
+  // Entry management
   const addEntry = () =>
     setForm(p => ({ ...p, entries: [...p.entries, { subject: '', marks: '' as unknown as number, totalMarks: 100 }] }));
   const removeEntry = (i: number) =>
@@ -43,9 +174,7 @@ export default function AdminResults() {
   const updateEntry = (i: number, field: keyof ResultEntry, value: string | number) =>
     setForm(p => ({
       ...p,
-      entries: p.entries.map((e, idx) =>
-        idx === i ? { ...e, [field]: field === 'subject' ? value : value } : e
-      ),
+      entries: p.entries.map((e, idx) => idx === i ? { ...e, [field]: value } : e),
     }));
 
   const handleSave = async () => {
@@ -54,7 +183,6 @@ export default function AdminResults() {
       return;
     }
     const cls = data.classes.find(c => c.id === form.classId);
-    // Normalise marks: treat empty string as 0
     const normalisedEntries: ResultEntry[] = form.entries.map(e => ({
       subject: e.subject,
       marks: e.marks === ('' as unknown as number) ? 0 : Number(e.marks),
@@ -68,7 +196,6 @@ export default function AdminResults() {
       roll: form.roll,
       entries: normalisedEntries,
       id: editing?.id || generateId(),
-      // Always save as draft (unpublished) unless it was already published and being edited
       published: editing ? editing.published : false,
       createdAt: editing?.createdAt || new Date().toISOString(),
     };
@@ -84,7 +211,6 @@ export default function AdminResults() {
     }
   };
 
-  // Per-row toggle (publish / unpublish individual result)
   const handleTogglePublish = async (id: string, current: boolean) => {
     try {
       await toggleResultPublished(id, !current);
@@ -104,7 +230,6 @@ export default function AdminResults() {
     }
   };
 
-  // Bulk publish: all unpublished results for selected class
   const unpublishedForClass = publishClassId
     ? data.results.filter(r => r.classId === publishClassId && !r.published)
     : [];
@@ -128,9 +253,10 @@ export default function AdminResults() {
   return (
     <AdminLayout>
       <div className="space-y-5">
+        {/* Header */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h2 className="text-xl font-bold">Results</h2>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => { setPublishClassId(''); setShowPublishModal(true); }}
               className="flex items-center gap-1.5 py-2.5 px-4 text-sm font-semibold rounded-xl border-2 border-primary text-primary hover:bg-primary hover:text-white transition-all"
@@ -142,6 +268,69 @@ export default function AdminResults() {
             </button>
           </div>
         </div>
+
+        {/* Class Tabs */}
+        <div className="overflow-x-auto pb-1">
+          <div className="flex gap-2 min-w-max">
+            {/* "All" tab */}
+            <button
+              onClick={() => setActiveClassId('')}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all ${
+                activeClassId === ''
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-secondary text-foreground hover:bg-accent'
+              }`}
+            >
+              সব ক্লাস
+              <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${activeClassId === '' ? 'bg-white/25 text-white' : 'bg-border'}`}>
+                {data.results.length}
+              </span>
+            </button>
+
+            {/* One tab per class that has results */}
+            {classesWithResults.map(cls => {
+              const count = data.results.filter(r => r.classId === cls.id).length;
+              return (
+                <button
+                  key={cls.id}
+                  onClick={() => setActiveClassId(cls.id)}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all ${
+                    activeClassId === cls.id
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'bg-secondary text-foreground hover:bg-accent'
+                  }`}
+                >
+                  {cls.name_bn}
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${activeClassId === cls.id ? 'bg-white/25 text-white' : 'bg-border'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* "Add to specific class" hint if viewing a class */}
+            {activeClassId && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground ml-2 self-center">
+                <ChevronDown size={12} />
+                <span>নির্বাচিত ক্লাসে ফলাফল যোগ হবে</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Active class header */}
+        {activeClassId && (
+          <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3">
+            <p className="text-sm font-semibold text-primary">
+              {data.classes.find(c => c.id === activeClassId)?.name_bn} — {filteredResults.length} টি ফলাফল
+              {filteredResults.filter(r => r.published).length > 0 && (
+                <span className="ml-2 text-green-600">
+                  ({filteredResults.filter(r => r.published).length} published)
+                </span>
+              )}
+            </p>
+          </div>
+        )}
 
         {/* Add / Edit Form Modal */}
         {showForm && (
@@ -161,6 +350,7 @@ export default function AdminResults() {
                       value={form.studentName_bn}
                       onChange={e => setForm(p => ({ ...p, studentName_bn: e.target.value }))}
                       className="input-base"
+                      placeholder="শিক্ষার্থীর নাম লিখুন"
                     />
                   </div>
                   <div>
@@ -169,6 +359,7 @@ export default function AdminResults() {
                       value={form.studentName_en}
                       onChange={e => setForm(p => ({ ...p, studentName_en: e.target.value }))}
                       className="input-base"
+                      placeholder="Student name in English"
                     />
                   </div>
                 </div>
@@ -181,7 +372,7 @@ export default function AdminResults() {
                       className="input-base"
                     >
                       <option value="">-- ক্লাস নির্বাচন --</option>
-                      {[...data.classes].sort((a, b) => a.order - b.order).map(c => (
+                      {sortedClasses.map(c => (
                         <option key={c.id} value={c.id}>{c.name_bn}</option>
                       ))}
                     </select>
@@ -192,6 +383,7 @@ export default function AdminResults() {
                       value={form.roll}
                       onChange={e => setForm(p => ({ ...p, roll: e.target.value }))}
                       className="input-base"
+                      placeholder="যেমন: 101"
                     />
                   </div>
                 </div>
@@ -210,7 +402,6 @@ export default function AdminResults() {
                   <div className="space-y-2">
                     {form.entries.map((entry, i) => (
                       <div key={i} className="flex flex-col sm:flex-row gap-2">
-                        {/* Subject — full width on mobile, flex-1 on desktop */}
                         <input
                           placeholder="বিষয়ের নাম লিখুন"
                           value={entry.subject}
@@ -218,22 +409,26 @@ export default function AdminResults() {
                           className="input-base w-full sm:flex-1 min-w-0"
                         />
                         <div className="flex gap-2 items-center">
-                          <input
-                            type="number"
-                            placeholder="নম্বর"
-                            value={entry.marks === 0 && entry.marks.toString() === '0' ? '' : entry.marks}
-                            onChange={e => updateEntry(i, 'marks', e.target.value === '' ? ('' as unknown as number) : Number(e.target.value))}
-                            className="input-base w-24 shrink-0"
-                            min={0}
-                          />
-                          <input
-                            type="number"
-                            placeholder="পূর্ণমান"
-                            value={entry.totalMarks === 0 ? '' : entry.totalMarks}
-                            onChange={e => updateEntry(i, 'totalMarks', e.target.value === '' ? ('' as unknown as number) : Number(e.target.value))}
-                            className="input-base w-24 shrink-0"
-                            min={1}
-                          />
+                          <div className="flex-1 sm:flex-none">
+                            <input
+                              type="number"
+                              placeholder="নম্বর"
+                              value={entry.marks === ('' as unknown as number) ? '' : entry.marks}
+                              onChange={e => updateEntry(i, 'marks', e.target.value === '' ? ('' as unknown as number) : Number(e.target.value))}
+                              className="input-base w-full sm:w-24"
+                              min={0}
+                            />
+                          </div>
+                          <div className="flex-1 sm:flex-none">
+                            <input
+                              type="number"
+                              placeholder="পূর্ণমান"
+                              value={entry.totalMarks === ('' as unknown as number) ? '' : entry.totalMarks}
+                              onChange={e => updateEntry(i, 'totalMarks', e.target.value === '' ? ('' as unknown as number) : Number(e.target.value))}
+                              className="input-base w-full sm:w-24"
+                              min={1}
+                            />
+                          </div>
                           <button
                             onClick={() => removeEntry(i)}
                             className="p-2 text-destructive hover:bg-red-50 rounded-lg shrink-0"
@@ -245,7 +440,7 @@ export default function AdminResults() {
                     ))}
                     {form.entries.length === 0 && (
                       <p className="text-sm text-muted-foreground py-3 text-center bg-secondary rounded-lg">
-                        বিষয় যোগ করুন
+                        উপরের বাটনে ক্লিক করে বিষয় যোগ করুন
                       </p>
                     )}
                   </div>
@@ -287,7 +482,7 @@ export default function AdminResults() {
                     className="input-base"
                   >
                     <option value="">-- ক্লাস নির্বাচন --</option>
-                    {[...data.classes].sort((a, b) => a.order - b.order).map(c => (
+                    {sortedClasses.map(c => (
                       <option key={c.id} value={c.id}>{c.name_bn}</option>
                     ))}
                   </select>
@@ -345,27 +540,49 @@ export default function AdminResults() {
                   <th className="text-left px-5 py-3 font-semibold">Student</th>
                   <th className="text-left px-5 py-3 font-semibold">Class</th>
                   <th className="text-left px-5 py-3 font-semibold">Roll</th>
+                  <th className="text-center px-5 py-3 font-semibold">Subjects</th>
                   <th className="text-center px-5 py-3 font-semibold">Status</th>
                   <th className="text-right px-5 py-3 font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {data.results.length === 0 ? (
+                {filteredResults.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-center py-8 text-muted-foreground">No results added</td>
+                    <td colSpan={6} className="text-center py-10 text-muted-foreground">
+                      {activeClassId
+                        ? 'এই ক্লাসে কোনো ফলাফল নেই। উপরের "Add Result" বাটন থেকে যোগ করুন।'
+                        : 'No results added yet'}
+                    </td>
                   </tr>
-                ) : data.results.map(r => (
+                ) : filteredResults.map(r => (
                   <tr key={r.id} className="hover:bg-secondary/40 transition-colors">
-                    <td className="px-5 py-4 font-medium">{r.studentName_bn}</td>
-                    <td className="px-5 py-4 text-muted-foreground">{r.className}</td>
-                    <td className="px-5 py-4">{r.roll}</td>
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-foreground">{r.studentName_bn}</p>
+                      {r.studentName_en && <p className="text-xs text-muted-foreground">{r.studentName_en}</p>}
+                    </td>
+                    <td className="px-5 py-4 text-muted-foreground text-sm">{r.className}</td>
+                    <td className="px-5 py-4 font-medium">{r.roll}</td>
+                    <td className="px-5 py-4 text-center">
+                      <span className="text-xs font-semibold text-muted-foreground bg-secondary px-2 py-1 rounded-full">
+                        {r.entries.length}
+                      </span>
+                    </td>
                     <td className="px-5 py-4 text-center">
                       <span className={r.published ? 'badge-green' : 'badge-yellow'}>
                         {r.published ? 'Published' : 'Draft'}
                       </span>
                     </td>
                     <td className="px-5 py-4">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {/* View */}
+                        <button
+                          onClick={() => setViewing(r)}
+                          className="p-1.5 hover:bg-secondary rounded-lg"
+                          title="View result"
+                        >
+                          <Eye size={15} className="text-blue-500" />
+                        </button>
+                        {/* Publish/Unpublish */}
                         <button
                           onClick={() => handleTogglePublish(r.id, r.published)}
                           className="p-1.5 hover:bg-secondary rounded-lg"
@@ -373,14 +590,16 @@ export default function AdminResults() {
                         >
                           {r.published
                             ? <EyeOff size={15} className="text-muted-foreground" />
-                            : <Eye size={15} className="text-primary" />}
+                            : <Send size={15} className="text-primary" />}
                         </button>
+                        {/* Edit */}
                         <button
                           onClick={() => openEdit(r)}
                           className="p-1.5 hover:bg-secondary rounded-lg"
                         >
                           <Edit2 size={15} className="text-primary" />
                         </button>
+                        {/* Delete */}
                         <button
                           onClick={() => handleDelete(r.id)}
                           className="p-1.5 hover:bg-red-50 rounded-lg"
@@ -396,6 +615,14 @@ export default function AdminResults() {
           </div>
         </div>
       </div>
+
+      {/* View Result Modal */}
+      {viewing && (
+        <ViewResultModal
+          result={viewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </AdminLayout>
   );
 }

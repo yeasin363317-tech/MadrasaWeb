@@ -5,7 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import NoticeCard from '@/components/features/NoticeCard';
+import NoticeSlider from '@/components/features/NoticeSlider';
 import GallerySlider from '@/components/features/GallerySlider';
 import TeacherSlider from '@/components/features/TeacherSlider';
 import AnimatedSection from '@/components/features/AnimatedSection';
@@ -35,7 +35,7 @@ export default function Index() {
   const { data } = useData();
   const { madrasaInfo, websiteSettings, teachers, notices, gallery } = data;
 
-  const publishedNotices = notices.filter(n => n.published).slice(0, 3);
+  const publishedNotices = notices.filter(n => n.published);
   const photoGallery = gallery.filter(i => i.type === 'photo');
 
   const heroBannerUrl = websiteSettings.heroBanner || '/hero-banner.jpg';
@@ -180,15 +180,8 @@ export default function Index() {
               <p className="text-muted-foreground">{t('কোনো নোটিশ নেই', 'No notices yet')}</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {publishedNotices.map((notice, idx) => (
-                <div
-                  key={notice.id}
-                  style={{ animation: `page-fade-in 350ms ease ${idx * 80}ms both` }}
-                >
-                  <NoticeCard notice={notice} />
-                </div>
-              ))}
+            <div className="max-w-2xl mx-auto px-6">
+              <NoticeSlider notices={publishedNotices} />
             </div>
           )}
         </div>
