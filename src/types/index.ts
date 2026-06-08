@@ -70,14 +70,20 @@ export interface GalleryItem {
   createdAt: string;
 }
 
+export type ComplaintStatus = 'pending' | 'under_review' | 'resolved' | 'rejected';
+
 export interface Complaint {
   id: string;
+  trackingId: string;
   name: string;
   mobile: string;
   subject: string;
   message: string;
+  status: ComplaintStatus;
+  adminReply: string;
   resolved: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface MadrasaInfo {

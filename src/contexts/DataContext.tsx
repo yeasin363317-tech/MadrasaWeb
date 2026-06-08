@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import type { AppData, Teacher, ClassItem, Subject, Result, Notice, GalleryItem, Complaint, MadrasaInfo, WebsiteSettings } from '@/types';
+import type { AppData, Teacher, ClassItem, Subject, Result, Notice, GalleryItem, Complaint, MadrasaInfo, WebsiteSettings, ComplaintStatus } from '@/types';
 
 // Defaults for single-row tables
 const DEFAULT_MADRASA_INFO: MadrasaInfo = {
@@ -82,9 +82,15 @@ function rowToGallery(r: Record<string, unknown>): GalleryItem {
 }
 function rowToComplaint(r: Record<string, unknown>): Complaint {
   return {
-    id: r.id as string, name: r.name as string, mobile: r.mobile as string,
+    id: r.id as string,
+    trackingId: (r.tracking_id as string) || '',
+    name: r.name as string, mobile: r.mobile as string,
     subject: r.subject as string, message: r.message as string,
-    resolved: r.resolved as boolean, createdAt: r.created_at as string,
+    status: ((r.status as string) || 'pending') as Complaint['status'],
+    adminReply: (r.admin_reply as string) || '',
+    resolved: r.resolved as boolean,
+    createdAt: r.created_at as string,
+    updatedAt: (r.updated_at as string) || r.created_at as string,
   };
 }
 function rowToMadrasaInfo(r: Record<string, unknown>): MadrasaInfo {
@@ -135,9 +141,11 @@ interface DataContextType {
   toggleNoticePublished: (id: string, published: boolean) => Promise<void>;
   saveGalleryItem: (item: GalleryItem) => Promise<void>;
   deleteGalleryItem: (id: string) => Promise<void>;
-  saveComplaint: (complaint: Omit<Complaint, 'id' | 'resolved' | 'createdAt'>) => Promise<void>;
+  saveComplaint: (complaint: Omit<Complaint, 'id' | 'trackingId' | 'resolved' | 'status' | 'adminReply' | 'createdAt' | 'updatedAt'>) => Promise<{ trackingId: string }>;
   deleteComplaint: (id: string) => Promise<void>;
   toggleComplaintResolved: (id: string, resolved: boolean) => Promise<void>;
+  updateComplaintStatus: (id: string, status: ComplaintStatus) => Promise<void>;
+  updateComplaintReply: (id: string, reply: string) => Promise<void>;
   saveMadrasaInfo: (info: MadrasaInfo) => Promise<void>;
   saveWebsiteSettings: (settings: WebsiteSettings) => Promise<void>;
   savePagesContent: (policyBn: string, policyEn: string, termsBn: string, termsEn: string) => Promise<void>;
@@ -343,11 +351,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [refreshData]);
 
   // Complaints
-  const saveComplaint = useCallback(async (complaint: Omit<Complaint, 'id' | 'resolved' | 'createdAt'>) => {
+  const saveComplaint = useCallback(async (complaint: Omit<Complaint, 'id' | 'trackingId' | 'resolved' | 'status' | 'adminReply' | 'createdAt' | 'updatedAt'>) => {
     const id = `c-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-    const { error } = await supabase.from('complaints').insert({ id, ...complaint, resolved: false });
+    // Generate tracking ID: CMP-YYYY-NNN (sequential per year)
+    const year = new Date().getFullYear();
+    const countThisYear = (await supabase.from('complaints').select('id', { count: 'exact' }).gte('created_at', `${year}-01-01`)).count || 0;
+    const trackingId = `CMP-${year}-${String(Number(countThisYear) + 1).padStart(3, '0')}`;
+    const { error } = await supabase.from('complaints').insert({
+      id, tracking_id: trackingId, ...complaint,
+      resolved: false, status: 'pending', admin_reply: '',
+    });
     if (error) throw error;
     await refreshData();
+    return { trackingId };
   }, [refreshData]);
 
   const deleteComplaint = useCallback(async (id: string) => {
@@ -357,9 +373,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [refreshData]);
 
   const toggleComplaintResolved = useCallback(async (id: string, resolved: boolean) => {
-    const { error } = await supabase.from('complaints').update({ resolved }).eq('id', id);
+    const newStatus = resolved ? 'resolved' : 'pending';
+    const { error } = await supabase.from('complaints').update({ resolved, status: newStatus, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) throw error;
-    setData(prev => ({ ...prev, complaints: prev.complaints.map(c => c.id === id ? { ...c, resolved } : c) }));
+    setData(prev => ({ ...prev, complaints: prev.complaints.map(c => c.id === id ? { ...c, resolved, status: newStatus as ComplaintStatus } : c) }));
+  }, []);
+
+  const updateComplaintStatus = useCallback(async (id: string, status: ComplaintStatus) => {
+    const resolved = status === 'resolved';
+    const { error } = await supabase.from('complaints').update({ status, resolved, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    setData(prev => ({ ...prev, complaints: prev.complaints.map(c => c.id === id ? { ...c, status, resolved } : c) }));
+  }, []);
+
+  const updateComplaintReply = useCallback(async (id: string, reply: string) => {
+    const { error } = await supabase.from('complaints').update({ admin_reply: reply, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    setData(prev => ({ ...prev, complaints: prev.complaints.map(c => c.id === id ? { ...c, adminReply: reply } : c) }));
   }, []);
 
   // Madrasa Info
@@ -421,6 +451,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveNotice, deleteNotice, toggleNoticePublished,
       saveGalleryItem, deleteGalleryItem,
       saveComplaint, deleteComplaint, toggleComplaintResolved,
+      updateComplaintStatus, updateComplaintReply,
       saveMadrasaInfo, saveWebsiteSettings, savePagesContent,
     }}>
       {children}
