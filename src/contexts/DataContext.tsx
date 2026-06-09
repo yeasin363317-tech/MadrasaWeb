@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import type { AppData, Teacher, ClassItem, Subject, Result, Notice, GalleryItem, Complaint, MadrasaInfo, WebsiteSettings, ComplaintStatus } from '@/types';
+import type { AppData, Teacher, ClassItem, Subject, Result, Notice, GalleryItem, Complaint, MadrasaInfo, WebsiteSettings, ComplaintStatus, ComplaintType } from '@/types';
 
 // Defaults for single-row tables
 const DEFAULT_MADRASA_INFO: MadrasaInfo = {
@@ -85,6 +85,7 @@ function rowToComplaint(r: Record<string, unknown>): Complaint {
     id: r.id as string,
     trackingId: (r.tracking_id as string) || '',
     name: r.name as string, mobile: r.mobile as string,
+    complaintType: ((r.complaint_type as string) || 'student') as ComplaintType,
     subject: r.subject as string, message: r.message as string,
     status: ((r.status as string) || 'pending') as Complaint['status'],
     adminReply: (r.admin_reply as string) || '',
@@ -141,7 +142,7 @@ interface DataContextType {
   toggleNoticePublished: (id: string, published: boolean) => Promise<void>;
   saveGalleryItem: (item: GalleryItem) => Promise<void>;
   deleteGalleryItem: (id: string) => Promise<void>;
-  saveComplaint: (complaint: Omit<Complaint, 'id' | 'trackingId' | 'resolved' | 'status' | 'adminReply' | 'createdAt' | 'updatedAt'>) => Promise<{ trackingId: string }>;
+  saveComplaint: (complaint: { name: string; mobile: string; complaintType: ComplaintType; subject: string; message: string }) => Promise<{ trackingId: string }>;
   deleteComplaint: (id: string) => Promise<void>;
   toggleComplaintResolved: (id: string, resolved: boolean) => Promise<void>;
   updateComplaintStatus: (id: string, status: ComplaintStatus) => Promise<void>;
@@ -351,15 +352,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [refreshData]);
 
   // Complaints
-  const saveComplaint = useCallback(async (complaint: Omit<Complaint, 'id' | 'trackingId' | 'resolved' | 'status' | 'adminReply' | 'createdAt' | 'updatedAt'>) => {
+  const saveComplaint = useCallback(async (complaint: { name: string; mobile: string; complaintType: ComplaintType; subject: string; message: string }) => {
+    // Get atomic unique tracking ID from DB function
+    const { data: trackingData, error: trackingError } = await supabase.rpc('get_next_complaint_tracking_id');
+    if (trackingError) throw trackingError;
+    const trackingId = trackingData as string;
     const id = `c-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-    // Generate tracking ID: CMP-YYYY-NNN (sequential per year)
-    const year = new Date().getFullYear();
-    const countThisYear = (await supabase.from('complaints').select('id', { count: 'exact' }).gte('created_at', `${year}-01-01`)).count || 0;
-    const trackingId = `CMP-${year}-${String(Number(countThisYear) + 1).padStart(3, '0')}`;
     const { error } = await supabase.from('complaints').insert({
-      id, tracking_id: trackingId, ...complaint,
-      resolved: false, status: 'pending', admin_reply: '',
+      id,
+      tracking_id: trackingId,
+      name: complaint.name,
+      mobile: complaint.mobile,
+      complaint_type: complaint.complaintType,
+      subject: complaint.subject,
+      message: complaint.message,
+      resolved: false,
+      status: 'pending',
+      admin_reply: '',
     });
     if (error) throw error;
     await refreshData();

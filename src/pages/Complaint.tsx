@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { MessageSquare, CheckCircle, Search, Hash, Calendar, Clock, Reply } from 'lucide-react';
+import { MessageSquare, CheckCircle, Search, Hash, Calendar, Clock, Reply, Users, GraduationCap } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
-import type { ComplaintStatus } from '@/types';
+import type { ComplaintStatus, ComplaintType } from '@/types';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Status display helper
@@ -34,6 +34,7 @@ interface ComplaintRecord {
   id: string;
   tracking_id: string;
   name: string;
+  complaint_type: string;
   subject: string;
   message: string;
   status: ComplaintStatus;
@@ -121,6 +122,15 @@ function MyComplaints() {
                       <span className="text-xs font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full">
                         {c.tracking_id || c.id}
                       </span>
+                      {c.complaint_type && (
+                        <span className={`ml-2 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                          c.complaint_type === 'guardian' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'
+                        }`}>
+                          {c.complaint_type === 'guardian'
+                            ? t('অভিভাবক', 'Guardian')
+                            : t('শিক্ষার্থী', 'Student')}
+                        </span>
+                      )}
                       <h4 className="font-bold text-foreground mt-2">{c.subject}</h4>
                     </div>
                     <StatusPill status={c.status} isBn={isBn} />
@@ -168,7 +178,7 @@ export default function Complaint() {
   const [tab, setTab] = useState<'submit' | 'track'>('submit');
   const [submittedTrackingId, setSubmittedTrackingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ name: '', mobile: '', subject: '', message: '' });
+  const [form, setForm] = useState({ name: '', mobile: '', complaintType: 'student' as ComplaintType, subject: '', message: '' });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,7 +188,7 @@ export default function Complaint() {
     }
     setSubmitting(true);
     try {
-      const { trackingId } = await saveComplaint(form);
+      const { trackingId } = await saveComplaint({ name: form.name, mobile: form.mobile, complaintType: form.complaintType, subject: form.subject, message: form.message });
       setSubmittedTrackingId(trackingId);
       toast.success(t('অভিযোগ সফলভাবে জমা হয়েছে', 'Complaint submitted successfully'));
     } catch (e: unknown) {
@@ -254,7 +264,7 @@ export default function Complaint() {
                       <Search size={15} /> {t('অবস্থা জানুন', 'Track Status')}
                     </button>
                     <button
-                      onClick={() => { setSubmittedTrackingId(null); setForm({ name: '', mobile: '', subject: '', message: '' }); }}
+                      onClick={() => { setSubmittedTrackingId(null); setForm({ name: '', mobile: '', complaintType: 'student', subject: '', message: '' }); }}
                       className="btn-primary flex-1"
                     >
                       {t('আরেকটি অভিযোগ', 'Submit Another')}
@@ -277,6 +287,33 @@ export default function Complaint() {
                       <label className="label-base">{t('মোবাইল নম্বর', 'Mobile Number')} *</label>
                       <input type="tel" value={form.mobile} onChange={e => setForm({ ...form, mobile: e.target.value })}
                         placeholder={t('মোবাইল নম্বর লিখুন', 'Enter mobile number')} className="input-base" required />
+                    </div>
+                    <div>
+                      <label className="label-base">{t('অভিযোগকারীর ধরন', 'Complainant Type')} *</label>
+                      <div className="grid grid-cols-2 gap-3 mt-1">
+                        {([
+                          { value: 'student', icon: GraduationCap, label_bn: 'শিক্ষার্থী', label_en: 'Student' },
+                          { value: 'guardian', icon: Users, label_bn: 'অভিভাবক', label_en: 'Guardian' },
+                        ] as const).map(opt => {
+                          const Icon = opt.icon;
+                          const isSelected = form.complaintType === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => setForm({ ...form, complaintType: opt.value })}
+                              className={`flex items-center gap-2.5 px-4 py-3 rounded-xl border-2 text-sm font-semibold transition-all ${
+                                isSelected
+                                  ? 'border-primary bg-primary/5 text-primary'
+                                  : 'border-border bg-white text-muted-foreground hover:border-primary/40'
+                              }`}
+                            >
+                              <Icon size={16} className={isSelected ? 'text-primary' : 'text-muted-foreground'} />
+                              {t(opt.label_bn, opt.label_en)}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                     <div>
                       <label className="label-base">{t('বিষয়', 'Subject')} *</label>

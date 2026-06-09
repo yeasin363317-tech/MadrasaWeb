@@ -71,12 +71,14 @@ export interface GalleryItem {
 }
 
 export type ComplaintStatus = 'pending' | 'under_review' | 'resolved' | 'rejected';
+export type ComplaintType = 'student' | 'guardian';
 
 export interface Complaint {
   id: string;
   trackingId: string;
   name: string;
   mobile: string;
+  complaintType: ComplaintType;
   subject: string;
   message: string;
   status: ComplaintStatus;

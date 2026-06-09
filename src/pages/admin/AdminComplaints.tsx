@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Trash2, CheckCircle, Clock, MessageSquare, Eye, X, Hash, User, Phone as PhoneIcon, AlignLeft, Calendar, Send, ChevronDown, Reply } from 'lucide-react';
+import { Trash2, MessageSquare, Eye, X, Hash, User, Phone as PhoneIcon, AlignLeft, Calendar, Send, ChevronDown, Reply, GraduationCap, Users } from 'lucide-react';
 import AdminLayout from '@/components/layout/AdminLayout';
 import { useData } from '@/contexts/DataContext';
 import { toast } from 'sonner';
 import { createPortal } from 'react-dom';
-import type { Complaint, ComplaintStatus } from '@/types';
+import type { Complaint, ComplaintStatus, ComplaintType } from '@/types';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Status config
@@ -16,11 +16,26 @@ const STATUS_CONFIG: Record<ComplaintStatus, { label: string; color: string; bg:
   rejected: { label: 'Rejected', color: 'text-red-700', bg: 'bg-red-50' },
 };
 
+const TYPE_CONFIG: Record<ComplaintType, { label: string; color: string; bg: string; icon: typeof GraduationCap }> = {
+  student: { label: 'Student', color: 'text-blue-700', bg: 'bg-blue-50', icon: GraduationCap },
+  guardian: { label: 'Guardian', color: 'text-purple-700', bg: 'bg-purple-50', icon: Users },
+};
+
 function StatusBadge({ status }: { status: ComplaintStatus }) {
   const cfg = STATUS_CONFIG[status];
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
       {cfg.label}
+    </span>
+  );
+}
+
+function TypeBadge({ type }: { type: ComplaintType }) {
+  const cfg = TYPE_CONFIG[type] || TYPE_CONFIG.student;
+  const Icon = cfg.icon;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
+      <Icon size={11} /> {cfg.label}
     </span>
   );
 }
@@ -94,7 +109,8 @@ function ComplaintDetailModal({ complaint, onClose }: {
             <MessageSquare size={17} className="text-primary" />
             <h3 className="font-bold text-base">Complaint Details</h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <TypeBadge type={complaint.complaintType || 'student'} />
             <StatusBadge status={status} />
             <button onClick={onClose} className="p-1.5 hover:bg-white rounded-lg transition-colors"><X size={16} /></button>
           </div>
@@ -123,6 +139,16 @@ function ComplaintDetailModal({ complaint, onClose }: {
                 </div>
               </div>
             ))}
+            {/* Complaint Type row */}
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+                <Users size={14} className="text-muted-foreground" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground mb-0.5">Complaint Type</p>
+                <TypeBadge type={complaint.complaintType || 'student'} />
+              </div>
+            </div>
           </div>
 
           {/* Message */}
@@ -200,18 +226,20 @@ function ComplaintDetailModal({ complaint, onClose }: {
 // ────────────────────────────────────────────────────────────────────────────
 export default function AdminComplaints() {
   const { data } = useData();
-  const [filter, setFilter] = useState<'all' | ComplaintStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ComplaintStatus>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | ComplaintType>('all');
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
   const [search, setSearch] = useState('');
 
   const filtered = data.complaints.filter(c => {
-    const statusMatch = filter === 'all' || c.status === filter;
-    const searchMatch = !search || 
+    const statusMatch = statusFilter === 'all' || c.status === statusFilter;
+    const typeMatch = typeFilter === 'all' || c.complaintType === typeFilter;
+    const searchMatch = !search ||
       c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.trackingId.toLowerCase().includes(search.toLowerCase()) ||
+      (c.trackingId || '').toLowerCase().includes(search.toLowerCase()) ||
       c.subject.toLowerCase().includes(search.toLowerCase()) ||
       c.mobile.includes(search);
-    return statusMatch && searchMatch;
+    return statusMatch && typeMatch && searchMatch;
   });
 
   const counts = {
@@ -220,6 +248,8 @@ export default function AdminComplaints() {
     under_review: data.complaints.filter(c => c.status === 'under_review').length,
     resolved: data.complaints.filter(c => c.status === 'resolved').length,
     rejected: data.complaints.filter(c => c.status === 'rejected').length,
+    student: data.complaints.filter(c => c.complaintType === 'student').length,
+    guardian: data.complaints.filter(c => c.complaintType === 'guardian').length,
   };
 
   return (
@@ -242,6 +272,25 @@ export default function AdminComplaints() {
           ))}
         </div>
 
+        {/* Type breakdown */}
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: 'Student Complaints', value: counts.student, icon: GraduationCap, color: 'bg-blue-50 text-blue-700' },
+            { label: 'Guardian Complaints', value: counts.guardian, icon: Users, color: 'bg-purple-50 text-purple-700' },
+          ].map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <div key={i} className={`card-base p-4 flex items-center gap-3 ${s.color}`}>
+                <Icon size={22} />
+                <div>
+                  <p className="text-xl font-bold">{s.value}</p>
+                  <p className="text-xs font-medium opacity-80">{s.label}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
         {/* Search */}
         <input
           value={search}
@@ -250,10 +299,27 @@ export default function AdminComplaints() {
           className="input-base"
         />
 
-        {/* Filter tabs */}
+        {/* Type filter */}
         <div className="flex gap-2 flex-wrap">
           {([
-            { key: 'all', label: `All (${counts.all})` },
+            { key: 'all', label: `All Types (${counts.all})` },
+            { key: 'student', label: `Student (${counts.student})` },
+            { key: 'guardian', label: `Guardian (${counts.guardian})` },
+          ] as const).map(f => (
+            <button
+              key={f.key}
+              onClick={() => setTypeFilter(f.key)}
+              className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${typeFilter === f.key ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground hover:bg-accent'}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Status filter tabs */}
+        <div className="flex gap-2 flex-wrap">
+          {([
+            { key: 'all', label: `All Status (${counts.all})` },
             { key: 'pending', label: `Pending (${counts.pending})` },
             { key: 'under_review', label: `Under Review (${counts.under_review})` },
             { key: 'resolved', label: `Resolved (${counts.resolved})` },
@@ -261,8 +327,8 @@ export default function AdminComplaints() {
           ] as const).map(f => (
             <button
               key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${filter === f.key ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground hover:bg-accent'}`}
+              onClick={() => setStatusFilter(f.key)}
+              className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${statusFilter === f.key ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-accent'}`}
             >
               {f.label}
             </button>
@@ -297,6 +363,7 @@ export default function AdminComplaints() {
                       {c.trackingId && (
                         <span className="text-xs font-mono text-primary bg-primary/10 px-2 py-0.5 rounded-full">{c.trackingId}</span>
                       )}
+                      <TypeBadge type={c.complaintType || 'student'} />
                       <StatusBadge status={c.status} />
                     </div>
                     <p className="text-sm font-semibold text-primary mb-1">{c.subject}</p>
