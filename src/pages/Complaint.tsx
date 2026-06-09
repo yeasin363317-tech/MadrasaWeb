@@ -52,23 +52,32 @@ function MyComplaints() {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!query.trim()) { toast.error(t('Tracking ID বা মোবাইল নম্বর লিখুন', 'Enter Tracking ID or Mobile number')); return; }
+    const trimmed = query.trim();
+    if (!trimmed) { toast.error(t('Tracking ID বা মোবাইল নম্বর লিখুন', 'Enter Tracking ID or Mobile number')); return; }
     setSearching(true);
     setSearched(false);
     try {
-      const isTrackingId = query.trim().toUpperCase().startsWith('CMP-');
-      const { data, error } = await supabase
+      const isTrackingId = trimmed.toUpperCase().startsWith('CMP-');
+
+      let q = supabase
         .from('complaints')
-        .select('id, tracking_id, name, subject, message, status, admin_reply, created_at, updated_at')
-        .or(isTrackingId
-          ? `tracking_id.ilike.${query.trim()}`
-          : `mobile.eq.${query.trim()}`
-        )
+        .select('id, tracking_id, name, complaint_type, subject, message, status, admin_reply, created_at, updated_at')
         .order('created_at', { ascending: false });
 
+      if (isTrackingId) {
+        // Case-insensitive exact match for tracking ID
+        q = q.ilike('tracking_id', trimmed.toUpperCase());
+      } else {
+        // Exact match for mobile number
+        q = q.eq('mobile', trimmed);
+      }
+
+      const { data, error } = await q;
+      console.log('[Complaint Search] query:', trimmed, '| results:', data?.length ?? 0, '| error:', error);
       if (error) throw error;
       setResults(data as ComplaintRecord[]);
     } catch (e: unknown) {
+      console.error('[Complaint Search] failed:', e);
       toast.error(e instanceof Error ? e.message : t('অনুসন্ধান ব্যর্থ', 'Search failed'));
     } finally {
       setSearching(false);
