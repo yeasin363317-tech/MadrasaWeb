@@ -353,14 +353,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // Complaints
   const saveComplaint = useCallback(async (complaint: { name: string; mobile: string; complaintType: ComplaintType; subject: string; message: string }) => {
-    // Get atomic unique tracking ID from DB function
-    const { data: trackingData, error: trackingError } = await supabase.rpc('get_next_complaint_tracking_id');
-    if (trackingError) throw trackingError;
-    const trackingId = trackingData as string;
+    // Use the record ID itself as the tracking ID
     const id = `c-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
     const { error } = await supabase.from('complaints').insert({
       id,
-      tracking_id: trackingId,
+      tracking_id: id,
       name: complaint.name,
       mobile: complaint.mobile,
       complaint_type: complaint.complaintType,
@@ -372,7 +369,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) throw error;
     await refreshData();
-    return { trackingId };
+    return { trackingId: id };
   }, [refreshData]);
 
   const deleteComplaint = useCallback(async (id: string) => {

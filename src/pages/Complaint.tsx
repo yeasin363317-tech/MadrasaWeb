@@ -57,22 +57,13 @@ function MyComplaints() {
     setSearching(true);
     setSearched(false);
     try {
-      const isTrackingId = trimmed.toUpperCase().startsWith('CMP-');
-
-      let q = supabase
+      // Search by database record ID (exact) OR mobile number (exact)
+      const { data, error } = await supabase
         .from('complaints')
         .select('id, tracking_id, name, complaint_type, subject, message, status, admin_reply, created_at, updated_at')
+        .or(`id.eq.${trimmed},mobile.eq.${trimmed}`)
         .order('created_at', { ascending: false });
 
-      if (isTrackingId) {
-        // Case-insensitive exact match for tracking ID
-        q = q.ilike('tracking_id', trimmed.toUpperCase());
-      } else {
-        // Exact match for mobile number
-        q = q.eq('mobile', trimmed);
-      }
-
-      const { data, error } = await q;
       console.log('[Complaint Search] query:', trimmed, '| results:', data?.length ?? 0, '| error:', error);
       if (error) throw error;
       setResults(data as ComplaintRecord[]);
@@ -98,7 +89,7 @@ function MyComplaints() {
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder={t('Tracking ID (CMP-2026-001) অথবা মোবাইল নম্বর লিখুন', 'Enter Tracking ID (CMP-2026-001) or Mobile number')}
+            placeholder={t('Tracking ID অথবা মোবাইল নম্বর দিয়ে সার্চ করুন', 'Search by Tracking ID or Mobile number')}
             className="input-base pl-9 w-full"
           />
         </div>
@@ -108,8 +99,8 @@ function MyComplaints() {
       </form>
 
       <p className="text-xs text-muted-foreground bg-secondary px-4 py-2.5 rounded-xl">
-        💡 {t('অভিযোগ জমা দেওয়ার পর প্রাপ্ত Tracking ID দিয়ে অনুসন্ধান করুন, অথবা আপনার মোবাইল নম্বর ব্যবহার করুন।',
-          'Search using the Tracking ID received after submission, or use your mobile number.')}
+        💡 {t('অভিযোগ জমা দেওয়ার পর প্রাপ্ত Tracking ID (ডেটাবেজ রেকর্ড ID) দিয়ে অনুসন্ধান করুন, অথবা আপনার মোবাইল নম্বর ব্যবহার করুন।',
+          'Search using the Tracking ID (database record ID) received after submission, or use your mobile number.')}
       </p>
 
       {searched && results !== null && (
@@ -129,7 +120,7 @@ function MyComplaints() {
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div>
                       <span className="text-xs font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full">
-                        {c.tracking_id || c.id}
+                        {c.id}
                       </span>
                       {c.complaint_type && (
                         <span className={`ml-2 text-xs font-semibold px-2.5 py-1 rounded-full ${
@@ -259,10 +250,10 @@ export default function Complaint() {
                   {/* Tracking ID */}
                   <div className="bg-primary/5 border border-primary/20 rounded-xl px-6 py-4 mb-6">
                     <p className="text-xs font-semibold text-muted-foreground mb-1">{t('আপনার Tracking ID', 'Your Tracking ID')}</p>
-                    <p className="text-2xl font-bold font-mono text-primary tracking-wider">{submittedTrackingId}</p>
+                    <p className="text-base font-bold font-mono text-primary tracking-wider break-all">{submittedTrackingId}</p>
                     <p className="text-xs text-muted-foreground mt-2">
-                      {t('এই ID সংরক্ষণ করুন। অভিযোগের অবস্থা জানতে ব্যবহার করুন।',
-                        'Save this ID to track your complaint status.')}
+                      {t('এটি ডেটাবেজ রেকর্ড ID সংরক্ষণ করুন। অভিযোগের অবস্থা জানতে ব্যবহার করুন।',
+                        'Save this database record ID to track your complaint status.')}
                     </p>
                   </div>
                   <div className="flex gap-3">

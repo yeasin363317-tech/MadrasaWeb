@@ -120,7 +120,7 @@ function ComplaintDetailModal({ complaint, onClose }: {
           {/* Info grid */}
           <div className="space-y-3">
             {[
-              { icon: Hash, label: 'Tracking ID', value: complaint.trackingId || complaint.id, mono: true },
+              { icon: Hash, label: 'Tracking ID (Record ID)', value: complaint.id, mono: true },
               { icon: User, label: 'Name', value: complaint.name },
               { icon: PhoneIcon, label: 'Mobile', value: complaint.mobile, isPhone: true },
               { icon: AlignLeft, label: 'Subject', value: complaint.subject, bold: true },
@@ -360,8 +360,8 @@ export default function AdminComplaints() {
                       <p className="font-bold text-sm text-foreground">{c.name}</p>
                       <span className="text-xs text-muted-foreground">•</span>
                       <p className="text-xs text-muted-foreground">{c.mobile}</p>
-                      {c.trackingId && (
-                        <span className="text-xs font-mono text-primary bg-primary/10 px-2 py-0.5 rounded-full">{c.trackingId}</span>
+                      {c.id && (
+                        <span className="text-xs font-mono text-primary bg-primary/10 px-2 py-0.5 rounded-full">{c.id}</span>
                       )}
                       <TypeBadge type={c.complaintType || 'student'} />
                       <StatusBadge status={c.status} />
