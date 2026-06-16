@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageSquare, CheckCircle, Search, Hash, Calendar, Clock, Reply, Users, GraduationCap } from 'lucide-react';
+import { MessageSquare, CheckCircle, Search, Hash, Calendar, Clock, Reply, Users, GraduationCap, Copy, Check as CheckIcon } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
 import Navbar from '@/components/layout/Navbar';
@@ -7,6 +7,57 @@ import Footer from '@/components/layout/Footer';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import type { ComplaintStatus, ComplaintType } from '@/types';
+
+// ────────────────────────────────────────────────────────────────────────────
+// Tracking ID display with copy button
+// ────────────────────────────────────────────────────────────────────────────
+function TrackingIdBox({ trackingId }: { trackingId: string }) {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(trackingId);
+      setCopied(true);
+      toast.success(t('Tracking ID কপি হয়েছে!', 'Tracking ID copied!'));
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      const el = document.createElement('textarea');
+      el.value = trackingId;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      setCopied(true);
+      toast.success(t('Tracking ID কপি হয়েছে!', 'Tracking ID copied!'));
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  return (
+    <div className="bg-primary/5 border border-primary/20 rounded-xl px-5 py-4 mb-6">
+      <p className="text-xs font-semibold text-muted-foreground mb-2">{t('আপনার Tracking ID', 'Your Tracking ID')}</p>
+      <div className="flex items-center gap-3 justify-between">
+        <p className="text-sm font-bold font-mono text-primary tracking-wide break-all flex-1">{trackingId}</p>
+        <button
+          onClick={handleCopy}
+          className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            copied
+              ? 'bg-green-100 text-green-700 border border-green-200'
+              : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20'
+          }`}
+        >
+          {copied ? <CheckIcon size={12} /> : <Copy size={12} />}
+          {copied ? t('কপি হয়েছে', 'Copied!') : t('কপি করুন', 'Copy')}
+        </button>
+      </div>
+      <p className="text-xs text-muted-foreground mt-2">
+        {t('এই ID সংরক্ষণ করুন। অভিযোগের অবস্থা জানতে ব্যবহার করুন।',
+          'Save this ID to track your complaint status.')}
+      </p>
+    </div>
+  );
+}
 
 // ────────────────────────────────────────────────────────────────────────────
 // Status display helper
@@ -57,7 +108,6 @@ function MyComplaints() {
     setSearching(true);
     setSearched(false);
     try {
-      // Search by database record ID (exact) OR mobile number (exact)
       const { data, error } = await supabase
         .from('complaints')
         .select('id, tracking_id, name, complaint_type, subject, message, status, admin_reply, created_at, updated_at')
@@ -93,7 +143,7 @@ function MyComplaints() {
             className="input-base pl-9 w-full"
           />
         </div>
-        <button type="submit" disabled={searching} className="btn-primary px-5 disabled:opacity-60">
+        <button type="submit" disabled={searching} className="btn-primary px-5 disabled:opacity-60 flex items-center gap-2">
           <Search size={16} /> {searching ? t('খুঁজছে...', 'Searching...') : t('খুঁজুন', 'Search')}
         </button>
       </form>
@@ -247,19 +297,12 @@ export default function Complaint() {
                     {t('আপনার অভিযোগ সফলভাবে জমা হয়েছে। কর্তৃপক্ষ শীঘ্রই পর্যালোচনা করবেন।',
                       'Your complaint has been submitted. The authority will review it soon.')}
                   </p>
-                  {/* Tracking ID */}
-                  <div className="bg-primary/5 border border-primary/20 rounded-xl px-6 py-4 mb-6">
-                    <p className="text-xs font-semibold text-muted-foreground mb-1">{t('আপনার Tracking ID', 'Your Tracking ID')}</p>
-                    <p className="text-base font-bold font-mono text-primary tracking-wider break-all">{submittedTrackingId}</p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {t('এটি ডেটাবেজ রেকর্ড ID সংরক্ষণ করুন। অভিযোগের অবস্থা জানতে ব্যবহার করুন।',
-                        'Save this database record ID to track your complaint status.')}
-                    </p>
-                  </div>
+                  {/* Tracking ID with copy button */}
+                  <TrackingIdBox trackingId={submittedTrackingId} />
                   <div className="flex gap-3">
                     <button
-                      onClick={() => { setTab('track'); }}
-                      className="btn-outline flex-1"
+                      onClick={() => setTab('track')}
+                      className="btn-outline flex-1 flex items-center justify-center gap-2"
                     >
                       <Search size={15} /> {t('অবস্থা জানুন', 'Track Status')}
                     </button>
