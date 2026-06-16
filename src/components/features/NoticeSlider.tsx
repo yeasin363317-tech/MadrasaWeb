@@ -1,15 +1,84 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { ChevronLeft, ChevronRight, Calendar, ArrowRight, Bell } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Calendar, Bell, X, Paperclip, ExternalLink } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { createPortal } from 'react-dom';
 import type { Notice } from '@/types';
 
 interface NoticeSliderProps {
   notices: Notice[];
 }
 
+// ── Notice Detail Modal ──────────────────────────────────────────────────────
+function NoticeDetailModal({ notice, onClose }: { notice: Notice; onClose: () => void }) {
+  const { t, isBn } = useLanguage();
+  const formattedDate = new Date(notice.date).toLocaleDateString(isBn ? 'bn-BD' : 'en-US', {
+    year: 'numeric', month: 'long', day: 'numeric',
+  });
+  const isPdf = notice.attachment?.toLowerCase().endsWith('.pdf');
+
+  return createPortal(
+    <div
+      className="fixed inset-0 bg-black/60 z-[9999] flex items-center justify-center p-4"
+      style={{ animation: 'page-fade-in 200ms ease both' }}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl w-full max-w-lg max-h-[88vh] overflow-y-auto shadow-2xl"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="sticky top-0 bg-white border-b border-border px-5 py-4 flex items-start justify-between gap-3 z-10">
+          <div className="flex items-center gap-2 flex-1">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+              <Bell size={15} className="text-primary" />
+            </div>
+            <h3 className="font-bold text-base text-foreground leading-snug">
+              {t(notice.title_bn, notice.title_en)}
+            </h3>
+          </div>
+          <button onClick={onClose} className="p-1.5 hover:bg-secondary rounded-lg shrink-0">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Calendar size={12} />
+            <span>{formattedDate}</span>
+          </div>
+          {(notice.description_bn || notice.description_en) && (
+            <div className="bg-secondary rounded-xl p-4">
+              <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                {t(notice.description_bn, notice.description_en)}
+              </p>
+            </div>
+          )}
+          {notice.attachment && (
+            <div className="border border-border rounded-xl p-4">
+              <p className="text-xs font-semibold text-muted-foreground mb-2">{t('সংযুক্তি', 'Attachment')}</p>
+              {isPdf ? (
+                <a href={notice.attachment} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:brightness-110 transition-all">
+                  <ExternalLink size={14} /> {t('PDF খুলুন', 'Open PDF')}
+                </a>
+              ) : (
+                <div className="space-y-2">
+                  <img src={notice.attachment} alt="attachment" className="w-full rounded-lg object-contain max-h-64 border border-border" loading="lazy" />
+                  <a href={notice.attachment} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+                    <Paperclip size={12} /> {t('সম্পূর্ণ দেখুন', 'View Full')}
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 export default function NoticeSlider({ notices }: NoticeSliderProps) {
-  const { t } = useLanguage();
+  const { t, isBn } = useLanguage();
   const [current, setCurrent] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -17,6 +86,7 @@ export default function NoticeSlider({ notices }: NoticeSliderProps) {
   const touchStartX = useRef<number | null>(null);
 
   const count = notices.length;
+  const [detailNotice, setDetailNotice] = useState<Notice | null>(null);
 
   const goTo = useCallback((index: number) => {
     if (isTransitioning || count === 0) return;
@@ -57,7 +127,7 @@ export default function NoticeSlider({ notices }: NoticeSliderProps) {
 
   const formatDate = (dateStr: string) => {
     try {
-      return new Date(dateStr).toLocaleDateString('bn-BD', {
+      return new Date(dateStr).toLocaleDateString(isBn ? 'bn-BD' : 'en-US', {
         year: 'numeric', month: 'long', day: 'numeric',
       });
     } catch {
@@ -106,7 +176,10 @@ export default function NoticeSlider({ notices }: NoticeSliderProps) {
                   </div>
 
                   {/* Title */}
-                  <h3 className="text-base md:text-lg font-bold text-foreground mb-2 leading-snug line-clamp-2">
+                  <h3
+                    className="text-base md:text-lg font-bold text-foreground mb-2 leading-snug line-clamp-2 cursor-pointer hover:text-primary transition-colors"
+                    onClick={() => setDetailNotice(n)}
+                  >
                     {t(n.title_bn, n.title_en)}
                   </h3>
 
@@ -118,13 +191,13 @@ export default function NoticeSlider({ notices }: NoticeSliderProps) {
                   )}
 
                   {/* Read More */}
-                  <Link
-                    to="/notices"
+                  <button
+                    onClick={() => setDetailNotice(n)}
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline transition-colors"
                   >
                     {t('বিস্তারিত পড়ুন', 'Read More')}
-                    <ArrowRight size={14} />
-                  </Link>
+                    <ChevronLeft size={14} className="rotate-180" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -183,6 +256,10 @@ export default function NoticeSlider({ notices }: NoticeSliderProps) {
           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />
           {t('বিরতি', 'Paused')}
         </div>
+      )}
+
+      {detailNotice && (
+        <NoticeDetailModal notice={detailNotice} onClose={() => setDetailNotice(null)} />
       )}
     </div>
   );
