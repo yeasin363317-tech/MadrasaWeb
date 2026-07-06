@@ -174,39 +174,49 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const refreshData = useCallback(async () => {
     setLoading(true);
     try {
-      const [teachersRes, classesRes, subjectsRes, resultsRes, noticesRes,
-        galleryRes, complaintsRes, madrasaRes, settingsRes, pagesRes] = await Promise.all([
+      // ── Phase 1: Critical data needed for initial render ──────────────────
+      const [madrasaRes, settingsRes] = await Promise.all([
+        supabase.from('madrasa_info').select('*').eq('id', 1).single(),
+        supabase.from('website_settings').select('*').eq('id', 1).single(),
+      ]);
+
+      setData(prev => ({
+        ...prev,
+        madrasaInfo: madrasaRes.data ? rowToMadrasaInfo(madrasaRes.data as Record<string, unknown>) : DEFAULT_MADRASA_INFO,
+        websiteSettings: settingsRes.data ? rowToSettings(settingsRes.data as Record<string, unknown>) : DEFAULT_SETTINGS,
+      }));
+      setLoading(false); // Unblock UI immediately after critical data
+
+      // ── Phase 2: Secondary data — load in background ──────────────────────
+      const [teachersRes, noticesRes, galleryRes, classesRes,
+        subjectsRes, resultsRes, complaintsRes, pagesRes] = await Promise.all([
         supabase.from('teachers').select('*').order('created_at'),
+        supabase.from('notices').select('*').order('date', { ascending: false }),
+        supabase.from('gallery').select('*').order('created_at'),
         supabase.from('classes').select('*').order('"order"'),
         supabase.from('subjects').select('*').order('created_at'),
         supabase.from('results').select('*').order('created_at'),
-        supabase.from('notices').select('*').order('date', { ascending: false }),
-        supabase.from('gallery').select('*').order('created_at'),
         supabase.from('complaints').select('*').order('created_at', { ascending: false }),
-        supabase.from('madrasa_info').select('*').eq('id', 1).single(),
-        supabase.from('website_settings').select('*').eq('id', 1).single(),
         supabase.from('pages_content').select('*').eq('id', 1).single(),
       ]);
 
-      setData({
+      setData(prev => ({
+        ...prev,
         teachers: (teachersRes.data || []).map(r => rowToTeacher(r as Record<string, unknown>)),
+        notices: (noticesRes.data || []).map(r => rowToNotice(r as Record<string, unknown>)),
+        gallery: (galleryRes.data || []).map(r => rowToGallery(r as Record<string, unknown>)),
         classes: (classesRes.data || []).map(r => rowToClass(r as Record<string, unknown>)),
         subjects: (subjectsRes.data || []).map(r => rowToSubject(r as Record<string, unknown>)),
         results: (resultsRes.data || []).map(r => rowToResult(r as Record<string, unknown>)),
-        notices: (noticesRes.data || []).map(r => rowToNotice(r as Record<string, unknown>)),
-        gallery: (galleryRes.data || []).map(r => rowToGallery(r as Record<string, unknown>)),
         complaints: (complaintsRes.data || []).map(r => rowToComplaint(r as Record<string, unknown>)),
-        madrasaInfo: madrasaRes.data ? rowToMadrasaInfo(madrasaRes.data as Record<string, unknown>) : DEFAULT_MADRASA_INFO,
-        websiteSettings: settingsRes.data ? rowToSettings(settingsRes.data as Record<string, unknown>) : DEFAULT_SETTINGS,
         privacyPolicy_bn: (pagesRes.data as Record<string, unknown>)?.privacy_policy_bn as string || '',
         privacyPolicy_en: (pagesRes.data as Record<string, unknown>)?.privacy_policy_en as string || '',
         termsConditions_bn: (pagesRes.data as Record<string, unknown>)?.terms_bn as string || '',
         termsConditions_en: (pagesRes.data as Record<string, unknown>)?.terms_en as string || '',
         adminCredentials: { email: '', password: '' },
-      });
+      }));
     } catch (err) {
       console.error('Failed to load data:', err);
-    } finally {
       setLoading(false);
     }
   }, []);
