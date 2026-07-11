@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState, useCallback, memo } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '@/contexts/LanguageContext';
-import OptimizedImage from '@/components/features/OptimizedImage';
 import type { Teacher } from '@/types';
 
 interface TeacherSliderProps {
   teachers: Teacher[];
 }
 
-const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderProps) {
+export default function TeacherSlider({ teachers }: TeacherSliderProps) {
   const { t } = useLanguage();
   const [current, setCurrent] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -29,6 +28,7 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
   const next = useCallback(() => goTo(current + 1), [goTo, current]);
   const prev = useCallback(() => goTo(current - 1), [goTo, current]);
 
+  // Auto-play — pauses on hover
   useEffect(() => {
     if (count <= 1 || paused) return;
     autoPlayRef.current = setInterval(next, 3500);
@@ -40,19 +40,16 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
     if (count > 1 && !paused) autoPlayRef.current = setInterval(next, 3500);
   }, [next, count, paused]);
 
-  const handlePrev = useCallback(() => { prev(); resetAutoPlay(); }, [prev, resetAutoPlay]);
-  const handleNext = useCallback(() => { next(); resetAutoPlay(); }, [next, resetAutoPlay]);
+  const handlePrev = () => { prev(); resetAutoPlay(); };
+  const handleNext = () => { next(); resetAutoPlay(); };
 
-  const onTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-  }, []);
-
-  const onTouchEnd = useCallback((e: React.TouchEvent) => {
+  const onTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
+  const onTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX.current === null) return;
     const diff = touchStartX.current - e.changedTouches[0].clientX;
     if (Math.abs(diff) > 50) { diff > 0 ? handleNext() : handlePrev(); }
     touchStartX.current = null;
-  }, [handleNext, handlePrev]);
+  };
 
   if (count === 0) return null;
 
@@ -64,29 +61,29 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
+      {/* Slide Container */}
       <div className="overflow-hidden rounded-2xl">
         <div
           className="flex transition-transform duration-500 ease-in-out"
           style={{ transform: `translateX(-${current * 100}%)` }}
         >
-          {teachers.map((teacher, idx) => (
+          {teachers.map((teacher) => (
             <div key={teacher.id} className="min-w-full">
               <Link
                 to={`/teachers/${teacher.id}`}
                 className="block bg-white rounded-2xl border border-border shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-200"
               >
+                {/* Top accent strip */}
                 <div className="h-1 bg-gradient-to-r from-primary via-green-400 to-primary/60" />
+
                 <div className="p-5 md:p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5">
-                  {/* Photo — lazy except first slide */}
+                  {/* Photo */}
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-accent ring-4 ring-primary/20 shrink-0">
                     {teacher.photo ? (
-                      <OptimizedImage
+                      <img
                         src={teacher.photo}
                         alt={teacher.name_bn}
-                        preset="teacher"
-                        priority={idx === 0}
                         className="w-full h-full object-cover"
-                        wrapperClassName="w-full h-full"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-secondary">
@@ -94,21 +91,25 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
                       </div>
                     )}
                   </div>
+
                   {/* Info */}
                   <div className="flex-1 text-center sm:text-left">
                     <h3 className="text-base md:text-lg font-bold text-foreground leading-snug mb-1">
                       {t(teacher.name_bn, teacher.name_en)}
                     </h3>
+
                     {(teacher.designation_bn || teacher.designation_en) && (
                       <p className="text-sm font-semibold text-primary mb-1">
                         {t(teacher.designation_bn, teacher.designation_en)}
                       </p>
                     )}
+
                     {(teacher.qualification_bn || teacher.qualification_en) && (
                       <p className="text-sm text-muted-foreground mb-2 leading-relaxed">
                         {t(teacher.qualification_bn, teacher.qualification_en)}
                       </p>
                     )}
+
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-colors">
                       {t('বিস্তারিত দেখুন', 'View Profile')}
                       <ChevronRight size={13} />
@@ -121,6 +122,7 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
         </div>
       </div>
 
+      {/* Navigation Arrows */}
       {count > 1 && (
         <>
           <button
@@ -140,6 +142,7 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
         </>
       )}
 
+      {/* Dots */}
       {count > 1 && (
         <div className="flex justify-center gap-1.5 mt-4">
           {teachers.map((_, i) => (
@@ -147,7 +150,9 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
               key={i}
               onClick={() => { goTo(i); resetAutoPlay(); }}
               className={`rounded-full transition-all duration-300 ${
-                i === current ? 'bg-primary w-5 h-2' : 'bg-border hover:bg-primary/40 w-2 h-2'
+                i === current
+                  ? 'bg-primary w-5 h-2'
+                  : 'bg-border hover:bg-primary/40 w-2 h-2'
               }`}
               aria-label={`Go to teacher ${i + 1}`}
             />
@@ -155,12 +160,14 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
         </div>
       )}
 
+      {/* Progress counter */}
       {count > 1 && (
         <div className="absolute top-3 right-3 text-xs text-muted-foreground font-medium bg-white/80 px-2 py-0.5 rounded-full border border-border">
           {current + 1} / {count}
         </div>
       )}
 
+      {/* Pause indicator */}
       {paused && count > 1 && (
         <div className="absolute top-3 left-3 text-xs text-muted-foreground font-medium bg-white/80 px-2 py-0.5 rounded-full border border-border flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />
@@ -169,6 +176,4 @@ const TeacherSlider = memo(function TeacherSlider({ teachers }: TeacherSliderPro
       )}
     </div>
   );
-});
-
-export default TeacherSlider;
+}

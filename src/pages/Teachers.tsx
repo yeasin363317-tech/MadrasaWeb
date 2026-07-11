@@ -1,4 +1,3 @@
-import { memo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
 import Navbar from '@/components/layout/Navbar';
@@ -37,7 +36,6 @@ export default function Teachers() {
               </p>
             </div>
           ) : (
-            /* content-visibility: auto defers rendering of off-screen cards */
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {teachers.map(teacher => (
                 <TeacherCard key={teacher.id} teacher={teacher} />
