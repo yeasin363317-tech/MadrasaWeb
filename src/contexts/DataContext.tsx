@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { AppData, Teacher, ClassItem, Subject, Result, Notice, GalleryItem, Complaint, MadrasaInfo, WebsiteSettings, ComplaintStatus, ComplaintType } from '@/types';
 
@@ -159,6 +159,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Track in-flight refresh to prevent duplicate concurrent fetches
+  const refreshInFlight = React.useRef(false);
 
   // Check auth session on mount
   useEffect(() => {
@@ -172,6 +174,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshData = useCallback(async () => {
+    // Prevent duplicate concurrent fetches (e.g. rapid CRUD ops)
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
     setLoading(true);
     try {
       // ── Phase 1: Critical data needed for initial render ──────────────────
@@ -218,6 +223,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error('Failed to load data:', err);
       setLoading(false);
+    } finally {
+      refreshInFlight.current = false;
     }
   }, []);
 
@@ -456,20 +463,36 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const setAdminStatus = useCallback((val: boolean) => setIsAdmin(val), []);
 
+  // Memoize the context value so consumers only re-render when something they
+  // actually use changes — not on every unrelated state update.
+  const contextValue = useMemo(() => ({
+    data, loading, isAdmin,
+    refreshData, setAdminStatus,
+    saveTeacher, deleteTeacher,
+    saveClass, deleteClass,
+    saveSubject, deleteSubject,
+    saveResult, deleteResult, toggleResultPublished,
+    saveNotice, deleteNotice, toggleNoticePublished,
+    saveGalleryItem, deleteGalleryItem,
+    saveComplaint, deleteComplaint, toggleComplaintResolved,
+    updateComplaintStatus, updateComplaintReply,
+    saveMadrasaInfo, saveWebsiteSettings, savePagesContent,
+  }), [
+    data, loading, isAdmin,
+    refreshData, setAdminStatus,
+    saveTeacher, deleteTeacher,
+    saveClass, deleteClass,
+    saveSubject, deleteSubject,
+    saveResult, deleteResult, toggleResultPublished,
+    saveNotice, deleteNotice, toggleNoticePublished,
+    saveGalleryItem, deleteGalleryItem,
+    saveComplaint, deleteComplaint, toggleComplaintResolved,
+    updateComplaintStatus, updateComplaintReply,
+    saveMadrasaInfo, saveWebsiteSettings, savePagesContent,
+  ]);
+
   return (
-    <DataContext.Provider value={{
-      data, loading, isAdmin,
-      refreshData, setAdminStatus,
-      saveTeacher, deleteTeacher,
-      saveClass, deleteClass,
-      saveSubject, deleteSubject,
-      saveResult, deleteResult, toggleResultPublished,
-      saveNotice, deleteNotice, toggleNoticePublished,
-      saveGalleryItem, deleteGalleryItem,
-      saveComplaint, deleteComplaint, toggleComplaintResolved,
-      updateComplaintStatus, updateComplaintReply,
-      saveMadrasaInfo, saveWebsiteSettings, savePagesContent,
-    }}>
+    <DataContext.Provider value={contextValue}>
       {children}
     </DataContext.Provider>
   );

@@ -1,27 +1,28 @@
 import { Link } from 'react-router-dom';
 import { User, Eye } from 'lucide-react';
-import { useState } from 'react';
+import { memo } from 'react';
 import type { Teacher } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
+import OptimizedImage from '@/components/features/OptimizedImage';
 
 interface TeacherCardProps {
   teacher: Teacher;
 }
 
-export default function TeacherCard({ teacher }: TeacherCardProps) {
+const TeacherCard = memo(function TeacherCard({ teacher }: TeacherCardProps) {
   const { t } = useLanguage();
-  const [imgLoaded, setImgLoaded] = useState(false);
 
   return (
     <div className="card-base p-5 flex flex-col items-center text-center group">
-      <div className="w-24 h-24 rounded-full overflow-hidden bg-accent mb-4 ring-4 ring-border group-hover:ring-primary transition-all duration-300">
+      <div className="w-24 h-24 rounded-full overflow-hidden bg-accent mb-4 ring-4 ring-border group-hover:ring-primary transition-all duration-300 shrink-0">
         {teacher.photo ? (
-          <img
+          <OptimizedImage
             src={teacher.photo}
             alt={teacher.name_bn}
-            onLoad={() => setImgLoaded(true)}
-            className="w-full h-full object-cover transition-opacity duration-300"
-            style={{ opacity: imgLoaded ? 1 : 0 }}
+            preset="teacher"
+            priority={false}
+            className="w-full h-full object-cover"
+            wrapperClassName="w-full h-full"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-secondary">
@@ -49,4 +50,6 @@ export default function TeacherCard({ teacher }: TeacherCardProps) {
       </Link>
     </div>
   );
-}
+});
+
+export default TeacherCard;

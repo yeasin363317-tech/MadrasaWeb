@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useMemo } from 'react';
+import { useMemo, memo } from 'react';
 import { ArrowRight, Phone, Mail, MapPin, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
@@ -9,51 +9,64 @@ import NoticeSlider from '@/components/features/NoticeSlider';
 import GallerySlider from '@/components/features/GallerySlider';
 import TeacherSlider from '@/components/features/TeacherSlider';
 import AnimatedSection from '@/components/features/AnimatedSection';
+import { getOptimizedSrc } from '@/lib/imageUtils';
 
-/** Build optimised srcset for Supabase Storage images.
- *  For the static /hero-banner.jpg we skip transformation.
- */
-function buildHeroSrcSet(url: string): { src: string; srcSet: string; sizes: string } {
-  const isSupabase = url.includes('/storage/v1/object/public/');
-  if (!isSupabase) {
-    return { src: url, srcSet: '', sizes: '' };
-  }
-  // Supabase image transform params
-  const sizes = [480, 768, 1200, 1920];
-  const srcSet = sizes
-    .map(w => `${url}?width=${w}&format=webp&quality=82 ${w}w`)
-    .join(', ');
-  return {
-    src: `${url}?width=1200&format=webp&quality=82`,
-    srcSet,
-    sizes: '(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 100vw',
-  };
-}
+// ── Contact item — memoised to prevent re-render on unrelated state change ──
+const ContactItem = memo(function ContactItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ComponentType<{ size: number; className: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="card-base p-5 text-center">
+      <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
+        <Icon size={18} className="text-primary" />
+      </div>
+      <p className="text-xs font-semibold text-muted-foreground mb-1">{label}</p>
+      <p className="text-sm font-medium text-foreground">{value}</p>
+    </div>
+  );
+});
 
 export default function Index() {
   const { t, isBn } = useLanguage();
   const { data } = useData();
   const { madrasaInfo, websiteSettings, teachers, notices, gallery } = data;
 
-  const publishedNotices = notices.filter(n => n.published);
-  const photoGallery = gallery.filter(i => i.type === 'photo');
+  const publishedNotices = useMemo(() => notices.filter(n => n.published), [notices]);
+  const photoGallery = useMemo(() => gallery.filter(i => i.type === 'photo'), [gallery]);
 
-  const heroBannerUrl = websiteSettings.heroBanner || '/hero-banner.jpg';
-  const heroImg = useMemo(() => buildHeroSrcSet(heroBannerUrl), [heroBannerUrl]);
+  // Build hero srcset — memoised so it only recomputes when banner URL changes
+  const heroImg = useMemo(() => {
+    const url = websiteSettings.heroBanner || '/hero-banner.jpg';
+    return getOptimizedSrc(url, 'hero');
+  }, [websiteSettings.heroBanner]);
+
+  // Stats derived once per render
+  const stats = useMemo(() => [
+    { value: madrasaInfo.totalStudents || '—', label: t('মোট শিক্ষার্থী', 'Total Students') },
+    { value: teachers.length, label: t('শিক্ষকমণ্ডলী', 'Teachers') },
+    { value: notices.filter(n => n.published).length, label: t('নোটিশ', 'Notices') },
+    { value: gallery.length, label: t('গ্যালারি', 'Gallery Items') },
+  ], [madrasaInfo.totalStudents, teachers.length, notices, gallery.length, t]);
 
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
 
-      {/* Hero */}
+      {/* ── Hero ──────────────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden min-h-[58vh] flex items-center">
-        {/* Hero image — eager, high priority, no lazy-load */}
+        {/* Hero image — eager, high priority, responsive srcset */}
         <img
           src={heroImg.src}
           srcSet={heroImg.srcSet || undefined}
           sizes={heroImg.sizes || undefined}
           alt="Hero Banner"
-          // @ts-expect-error fetchpriority is valid HTML but not yet in TS types
+          // @ts-expect-error fetchpriority valid HTML attr
           fetchpriority="high"
           loading="eager"
           decoding="sync"
@@ -99,16 +112,11 @@ export default function Index() {
         </div>
       </section>
 
-      {/* Stats Banner */}
+      {/* ── Stats Banner ──────────────────────────────────────────────────── */}
       <section className="bg-white border-b border-border shadow-sm">
         <div className="container-max px-4 py-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center divide-x divide-border">
-            {[
-              { value: madrasaInfo.totalStudents || '—', label: t('মোট শিক্ষার্থী', 'Total Students') },
-              { value: teachers.length, label: t('শিক্ষকমণ্ডলী', 'Teachers') },
-              { value: notices.filter(n => n.published).length, label: t('নোটিশ', 'Notices') },
-              { value: gallery.length, label: t('গ্যালারি', 'Gallery Items') },
-            ].map((stat, i) => (
+            {stats.map((stat, i) => (
               <div key={i} className="py-3">
                 <p className="text-2xl font-bold text-primary">{stat.value}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{stat.label}</p>
@@ -118,14 +126,14 @@ export default function Index() {
         </div>
       </section>
 
-      {/* Featured Gallery Slider */}
+      {/* ── Featured Gallery Slider ───────────────────────────────────────── */}
       {photoGallery.length > 0 && (
         <section className="bg-gray-900">
           <GallerySlider items={photoGallery} />
         </section>
       )}
 
-      {/* Introduction */}
+      {/* ── Introduction ──────────────────────────────────────────────────── */}
       <AnimatedSection as="section" className="py-12 px-4">
         <div className="container-max">
           <div className="grid lg:grid-cols-2 gap-8 items-center">
@@ -161,7 +169,7 @@ export default function Index() {
         </div>
       </AnimatedSection>
 
-      {/* Latest Notices */}
+      {/* ── Latest Notices ────────────────────────────────────────────────── */}
       <AnimatedSection as="section" className="py-10 px-4 bg-secondary">
         <div className="container-max">
           <div className="flex items-center justify-between mb-6">
@@ -187,7 +195,7 @@ export default function Index() {
         </div>
       </AnimatedSection>
 
-      {/* Teacher Showcase Slider */}
+      {/* ── Teacher Showcase Slider ───────────────────────────────────────── */}
       {teachers.length > 0 && (
         <AnimatedSection as="section" className="py-10 px-4">
           <div className="container-max">
@@ -209,7 +217,7 @@ export default function Index() {
         </AnimatedSection>
       )}
 
-      {/* Principal Message */}
+      {/* ── Principal Message ─────────────────────────────────────────────── */}
       {madrasaInfo.principalMessage_bn && (
         <AnimatedSection as="section" className="bg-secondary py-12 px-4">
           <div className="container-max">
@@ -219,8 +227,13 @@ export default function Index() {
               </span>
               <div className="mt-6 flex flex-col items-center">
                 {madrasaInfo.principalPhoto ? (
-                  <img src={madrasaInfo.principalPhoto} alt="principal"
-                    className="w-20 h-20 rounded-full object-cover ring-4 ring-primary mb-4" />
+                  <img
+                    src={madrasaInfo.principalPhoto}
+                    alt="principal"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-20 h-20 rounded-full object-cover ring-4 ring-primary mb-4"
+                  />
                 ) : (
                   <div className="w-20 h-20 rounded-full bg-primary/10 ring-4 ring-primary mb-4 flex items-center justify-center">
                     <span className="text-3xl">👨‍🏫</span>
@@ -239,7 +252,7 @@ export default function Index() {
         </AnimatedSection>
       )}
 
-      {/* Contact Section */}
+      {/* ── Contact Section ───────────────────────────────────────────────── */}
       <AnimatedSection as="section" className="py-10 px-4 bg-white">
         <div className="container-max">
           <div className="text-center mb-6">
@@ -249,22 +262,9 @@ export default function Index() {
             <h2 className="section-title mt-2">{t('আমাদের সাথে যোগাযোগ করুন', 'Get In Touch')}</h2>
           </div>
           <div className="grid md:grid-cols-3 gap-4 max-w-3xl mx-auto">
-            {[
-              { icon: MapPin, label: t('ঠিকানা', 'Address'), value: t(madrasaInfo.address_bn, madrasaInfo.address_en) },
-              { icon: Phone, label: t('ফোন', 'Phone'), value: madrasaInfo.phone1 },
-              { icon: Mail, label: t('ইমেইল', 'Email'), value: madrasaInfo.email },
-            ].map((item, i) => {
-              const Icon = item.icon;
-              return (
-                <div key={i} className="card-base p-5 text-center">
-                  <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3 transition-transform duration-200 group-hover:scale-110">
-                    <Icon size={18} className="text-primary" />
-                  </div>
-                  <p className="text-xs font-semibold text-muted-foreground mb-1">{item.label}</p>
-                  <p className="text-sm font-medium text-foreground">{item.value}</p>
-                </div>
-              );
-            })}
+            <ContactItem icon={MapPin} label={t('ঠিকানা', 'Address')} value={t(madrasaInfo.address_bn, madrasaInfo.address_en)} />
+            <ContactItem icon={Phone} label={t('ফোন', 'Phone')} value={madrasaInfo.phone1} />
+            <ContactItem icon={Mail} label={t('ইমেইল', 'Email')} value={madrasaInfo.email} />
           </div>
           <div className="text-center mt-5">
             <Link to="/contact" className="btn-primary">

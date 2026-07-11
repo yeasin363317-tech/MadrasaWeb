@@ -31,14 +31,16 @@
     <!-- Hero Banner Preload (default static image) -->
     <link rel="preload" as="image" href="/hero-banner.jpg" fetchpriority="high" />
 
-    <!-- Preconnect to Supabase CDN for uploaded hero images -->
+    <!-- Preconnect/DNS-prefetch for Supabase backend (uploaded images, DB, auth) -->
     <link rel="preconnect" href="https://ruqhtyzycaxuuqikruqh.backend.onspace.ai" crossorigin />
+    <link rel="dns-prefetch" href="https://ruqhtyzycaxuuqikruqh.backend.onspace.ai" />
 
-    <!-- Google Fonts — non-blocking load -->
+    <!-- Google Fonts — non-blocking load (font-display: swap prevents FOIT) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+    <!-- font-display=swap: text renders immediately in fallback font, swaps when ready -->
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <noscript><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
@@ -67,5 +69,7 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- Prefetch Supabase auth check early (runs before React bundle evaluates) -->
+    <link rel="prefetch" href="https://ruqhtyzycaxuuqikruqh.backend.onspace.ai/auth/v1/token" as="fetch" crossorigin />
   </body>
 </html>

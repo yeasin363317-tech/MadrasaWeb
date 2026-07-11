@@ -1,23 +1,34 @@
-import { useState } from 'react';
+import { useState, memo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useData } from '@/contexts/DataContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import OptimizedImage from '@/components/features/OptimizedImage';
 import { Image as ImageIcon, Video, X } from 'lucide-react';
 import type { GalleryItem } from '@/types';
 
 type Filter = 'all' | 'photo' | 'video';
 
-function GalleryCard({ item, onClick }: { item: GalleryItem; onClick: () => void }) {
+// ── Gallery card is memoised so re-renders only when item/onClick changes ───
+const GalleryCard = memo(function GalleryCard({
+  item,
+  onClick,
+  index,
+}: {
+  item: GalleryItem;
+  onClick: () => void;
+  index: number;
+}) {
   const { t } = useLanguage();
-  const [loaded, setLoaded] = useState(false);
 
   return (
     <div
       className="rounded-xl overflow-hidden bg-secondary aspect-square group cursor-pointer relative select-none"
       style={{
         transition: 'transform 240ms ease, box-shadow 240ms ease',
+        opacity: 0,
+        animation: `page-fade-in 350ms ease ${Math.min(index * 40, 400)}ms both`,
       }}
       onMouseEnter={e => {
         (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-4px) scale(1.02)';
@@ -31,18 +42,15 @@ function GalleryCard({ item, onClick }: { item: GalleryItem; onClick: () => void
     >
       {item.type === 'photo' ? (
         <>
-          <img
+          <OptimizedImage
             src={item.thumbnail || item.url}
             alt={t(item.title_bn, item.title_en)}
-            onLoad={() => setLoaded(true)}
+            preset="thumb"
+            priority={index < 4}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-400"
-            style={{ opacity: loaded ? 1 : 0, transition: 'opacity 320ms ease, transform 400ms ease' }}
+            wrapperClassName="absolute inset-0 w-full h-full"
           />
-          {/* skeleton while loading */}
-          {!loaded && (
-            <div className="absolute inset-0 bg-secondary animate-pulse" />
-          )}
-          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200 flex items-end">
+          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200 flex items-end z-10">
             <p className="p-3 text-xs font-medium text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200 w-full bg-gradient-to-t from-black/60 to-transparent">
               {t(item.title_bn, item.title_en)}
             </p>
@@ -51,24 +59,24 @@ function GalleryCard({ item, onClick }: { item: GalleryItem; onClick: () => void
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-primary/10 relative overflow-hidden">
           {item.thumbnail ? (
-            <img
+            <OptimizedImage
               src={item.thumbnail}
               alt={t(item.title_bn, item.title_en)}
-              onLoad={() => setLoaded(true)}
+              preset="thumb"
+              priority={index < 4}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-400"
-              style={{ opacity: loaded ? 1 : 0, transition: 'opacity 320ms ease, transform 400ms ease' }}
+              wrapperClassName="absolute inset-0 w-full h-full"
             />
           ) : (
             <div className="w-full h-full bg-primary/10" />
           )}
           {/* Play overlay */}
-          <div className="absolute inset-0 flex items-center justify-center">
+          <div className="absolute inset-0 flex items-center justify-center z-10">
             <div className="w-14 h-14 rounded-full bg-black/50 group-hover:bg-black/70 flex items-center justify-center transition-all duration-200 group-hover:scale-110">
               <span className="text-white text-xl ml-1">▶</span>
             </div>
           </div>
-          {/* Title always visible at bottom */}
-          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3">
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 z-10">
             <p className="text-xs font-medium text-white truncate">
               {t(item.title_bn, item.title_en)}
             </p>
@@ -77,8 +85,70 @@ function GalleryCard({ item, onClick }: { item: GalleryItem; onClick: () => void
       )}
     </div>
   );
-}
+});
 
+// ── Lightbox — memoised, only re-mounts when lightbox item changes ───────────
+const Lightbox = memo(function Lightbox({
+  item,
+  onClose,
+}: {
+  item: GalleryItem;
+  onClose: () => void;
+}) {
+  const { t } = useLanguage();
+  return createPortal(
+    <div
+      className="fixed inset-0 bg-black/90 z-[9999] flex items-center justify-center p-4"
+      style={{ animation: 'page-fade-in 200ms ease both' }}
+      onClick={onClose}
+    >
+      <button
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 transition-all duration-200 hover:scale-110"
+        onClick={e => { e.stopPropagation(); onClose(); }}
+      >
+        <X size={20} />
+      </button>
+      <div
+        onClick={e => e.stopPropagation()}
+        className="max-w-4xl w-full flex flex-col items-center"
+        style={{ maxHeight: '90dvh', maxWidth: 'min(56rem, 95vw)' }}
+      >
+        {item.type === 'photo' ? (
+          /* Full-resolution image in lightbox — no transform cap */
+          <img
+            src={item.url}
+            alt={t(item.title_bn, item.title_en)}
+            className="w-full rounded-xl object-contain"
+            loading="lazy"
+            decoding="async"
+            style={{ maxHeight: '80dvh', animation: 'page-fade-in 300ms ease 50ms both' }}
+          />
+        ) : (
+          <div className="w-full rounded-xl overflow-hidden bg-black" style={{ aspectRatio: '16/9' }}>
+            {/* Video only mounts when lightbox is open */}
+            <video
+              src={item.url}
+              className="w-full h-full"
+              controls
+              autoPlay
+              preload="metadata"
+              playsInline
+            />
+          </div>
+        )}
+        <p
+          className="text-white text-center mt-4 font-medium text-sm md:text-base"
+          style={{ animation: 'page-fade-in 300ms ease 100ms both' }}
+        >
+          {t(item.title_bn, item.title_en)}
+        </p>
+      </div>
+    </div>,
+    document.body
+  );
+});
+
+// ── Page ─────────────────────────────────────────────────────────────────────
 export default function Gallery() {
   const { t } = useLanguage();
   const { data } = useData();
@@ -88,6 +158,9 @@ export default function Gallery() {
   const filtered = data.gallery.filter(item =>
     filter === 'all' ? true : item.type === filter
   );
+
+  const openLightbox = useCallback((item: GalleryItem) => setLightbox(item), []);
+  const closeLightbox = useCallback(() => setLightbox(null), []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -135,69 +208,19 @@ export default function Gallery() {
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filtered.map((item, idx) => (
-                <div
+                <GalleryCard
                   key={item.id}
-                  style={{
-                    opacity: 0,
-                    animation: `page-fade-in 350ms ease ${idx * 60}ms both`,
-                  }}
-                >
-                  <GalleryCard item={item} onClick={() => setLightbox(item)} />
-                </div>
+                  item={item}
+                  index={idx}
+                  onClick={() => openLightbox(item)}
+                />
               ))}
             </div>
           )}
         </div>
       </div>
 
-      {/* Lightbox — rendered via portal so position:fixed always works */}
-      {lightbox && createPortal(
-        <div
-          className="fixed inset-0 bg-black/90 z-[9999] flex items-center justify-center p-4"
-          style={{ animation: 'page-fade-in 200ms ease both' }}
-          onClick={() => setLightbox(null)}
-        >
-          <button
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 transition-all duration-200 hover:scale-110"
-            onClick={e => { e.stopPropagation(); setLightbox(null); }}
-          >
-            <X size={20} />
-          </button>
-          <div
-            onClick={e => e.stopPropagation()}
-            className="max-w-4xl w-full flex flex-col items-center"
-            style={{ maxHeight: '90dvh', maxWidth: 'min(56rem, 95vw)' }}
-          >
-            {lightbox.type === 'photo' ? (
-              <img
-                src={lightbox.url}
-                alt={t(lightbox.title_bn, lightbox.title_en)}
-                className="w-full rounded-xl object-contain"
-                style={{ maxHeight: '80dvh', animation: 'page-fade-in 300ms ease 50ms both' }}
-              />
-            ) : (
-              <div className="w-full rounded-xl overflow-hidden bg-black" style={{ aspectRatio: '16/9' }}>
-                {/* Video only loads when lightbox opens */}
-                <video
-                  src={lightbox.url}
-                  className="w-full h-full"
-                  controls
-                  autoPlay
-                  preload="metadata"
-                  playsInline
-                />
-              </div>
-            )}
-            <p
-              className="text-white text-center mt-4 font-medium text-sm md:text-base"
-              style={{ animation: 'page-fade-in 300ms ease 100ms both' }}
-            >
-              {t(lightbox.title_bn, lightbox.title_en)}
-            </p>
-          </div>
-        </div>,
-        document.body
-      )}
+      {lightbox && <Lightbox item={lightbox} onClose={closeLightbox} />}
 
       <Footer />
     </div>

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, memo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import OptimizedImage from '@/components/features/OptimizedImage';
 import type { GalleryItem } from '@/types';
 
 interface GallerySliderProps {
   items: GalleryItem[];
 }
 
-export default function GallerySlider({ items }: GallerySliderProps) {
+const GallerySlider = memo(function GallerySlider({ items }: GallerySliderProps) {
   const { t } = useLanguage();
   const [current, setCurrent] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -27,7 +28,6 @@ export default function GallerySlider({ items }: GallerySliderProps) {
   const next = useCallback(() => goTo(current + 1), [goTo, current]);
   const prev = useCallback(() => goTo(current - 1), [goTo, current]);
 
-  // Auto-play
   useEffect(() => {
     if (count <= 1) return;
     autoPlayRef.current = setInterval(next, 4000);
@@ -39,23 +39,24 @@ export default function GallerySlider({ items }: GallerySliderProps) {
     if (count > 1) autoPlayRef.current = setInterval(next, 4000);
   }, [next, count]);
 
-  const handlePrev = () => { prev(); resetAutoPlay(); };
-  const handleNext = () => { next(); resetAutoPlay(); };
-  const handleDot = (i: number) => { goTo(i); resetAutoPlay(); };
+  const handlePrev = useCallback(() => { prev(); resetAutoPlay(); }, [prev, resetAutoPlay]);
+  const handleNext = useCallback(() => { next(); resetAutoPlay(); }, [next, resetAutoPlay]);
+  const handleDot = useCallback((i: number) => { goTo(i); resetAutoPlay(); }, [goTo, resetAutoPlay]);
 
-  // Touch / swipe
-  const onTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
-  const onTouchEnd = (e: React.TouchEvent) => {
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  }, []);
+
+  const onTouchEnd = useCallback((e: React.TouchEvent) => {
     if (touchStartX.current === null) return;
     const diff = touchStartX.current - e.changedTouches[0].clientX;
     if (Math.abs(diff) > 50) { diff > 0 ? handleNext() : handlePrev(); }
     touchStartX.current = null;
-  };
+  }, [handleNext, handlePrev]);
 
   if (count === 0) return null;
 
   return (
-    /* Premium border wrapper */
     <div className="px-4 py-5 bg-gray-900">
       <div
         className="relative overflow-hidden mx-auto max-w-5xl"
@@ -67,32 +68,41 @@ export default function GallerySlider({ items }: GallerySliderProps) {
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        {/* Slides */}
+        {/* Fixed aspect-ratio container — eliminates CLS */}
         <div className="relative w-full" style={{ paddingBottom: '48%' }}>
-          {photoItems.map((item, i) => (
-            <div
-              key={item.id}
-              className={`absolute inset-0 transition-opacity duration-500 ${
-                i === current ? 'opacity-100 z-10' : 'opacity-0 z-0'
-              }`}
-            >
-              <img
-                src={item.thumbnail || item.url}
-                alt={t(item.title_bn, item.title_en)}
-                className="w-full h-full object-cover"
-                loading={i === 0 ? 'eager' : 'lazy'}
-              />
-              {/* Caption */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/65 to-transparent px-6 py-4">
-                <p className="text-white font-semibold text-sm md:text-base drop-shadow">
-                  {t(item.title_bn, item.title_en)}
-                </p>
+          {photoItems.map((item, i) => {
+            // Only render nearby slides to reduce DOM nodes & image decoding
+            const isVisible = i === current;
+            const isAdjacent = Math.abs(i - current) <= 1 || (current === 0 && i === count - 1) || (current === count - 1 && i === 0);
+            if (!isVisible && !isAdjacent) return null;
+
+            return (
+              <div
+                key={item.id}
+                className={`absolute inset-0 transition-opacity duration-500 ${
+                  isVisible ? 'opacity-100 z-10' : 'opacity-0 z-0'
+                }`}
+              >
+                {/* Use thumbnail for slider (smaller), full URL only in lightbox */}
+                <OptimizedImage
+                  src={item.thumbnail || item.url}
+                  alt={t(item.title_bn, item.title_en)}
+                  preset="gallery"
+                  priority={i === 0}
+                  className="w-full h-full object-cover"
+                  wrapperClassName="absolute inset-0 w-full h-full"
+                />
+                {/* Caption */}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/65 to-transparent px-6 py-4 z-10">
+                  <p className="text-white font-semibold text-sm md:text-base drop-shadow">
+                    {t(item.title_bn, item.title_en)}
+                  </p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Navigation arrows */}
         {count > 1 && (
           <>
             <button
@@ -112,7 +122,6 @@ export default function GallerySlider({ items }: GallerySliderProps) {
           </>
         )}
 
-        {/* Dots */}
         {count > 1 && (
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
             {photoItems.map((_, i) => (
@@ -120,9 +129,7 @@ export default function GallerySlider({ items }: GallerySliderProps) {
                 key={i}
                 onClick={() => handleDot(i)}
                 className={`rounded-full transition-all duration-300 ${
-                  i === current
-                    ? 'bg-white w-5 h-2'
-                    : 'bg-white/50 hover:bg-white/75 w-2 h-2'
+                  i === current ? 'bg-white w-5 h-2' : 'bg-white/50 hover:bg-white/75 w-2 h-2'
                 }`}
                 aria-label={`Go to slide ${i + 1}`}
               />
@@ -132,4 +139,6 @@ export default function GallerySlider({ items }: GallerySliderProps) {
       </div>
     </div>
   );
-}
+});
+
+export default GallerySlider;

@@ -10,4 +10,12 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     detectSessionInUrl: true,
   },
+  global: {
+    // Reuse fetch across requests — reduces TCP handshake overhead
+    fetch: fetch.bind(globalThis),
+  },
+  db: {
+    // Use public schema explicitly
+    schema: 'public',
+  },
 });
