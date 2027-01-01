@@ -1,61 +1,37 @@
-# Welcome to your OnSpace project
+<div align="center">
 
-## How can I edit this code?
+# MadrasaWeb
 
-There are several ways of editing your application.
+### Madrasa website (React + TypeScript)
 
-**Use OnSpace**
+<img alt="React" src="https://img.shields.io/badge/React-0f766e?style=flat-square"> <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-0f766e?style=flat-square"> <img alt="Vite" src="https://img.shields.io/badge/Vite-0f766e?style=flat-square"> <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-0f766e?style=flat-square"> <img alt="shadcn-ui" src="https://img.shields.io/badge/shadcn-ui-0f766e?style=flat-square">
 
-Simply visit the [OnSpace Project]() and start prompting.
+<p><a href="https://github.com/yeasin363317-tech/MadrasaWeb"><strong>Repository</strong></a></p>
 
-Changes made via OnSpace will be committed automatically to this repo.
+</div>
 
-**Use your preferred IDE**
+---
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in OnSpace.
+## About
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+React + TypeScript + Vite madrasa website with shadcn-ui components.
 
-Follow these steps:
+## Features
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+<table>
+<tr><td><strong>Component-based UI</strong></td></tr><tr><td><strong>Modern Vite build setup</strong></td></tr>
+</table>
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+## Tech Stack
 
-# Step 3: Install the necessary dependencies.
-npm i
+<table>
+<tr><td>React</td></tr><tr><td>TypeScript</td></tr><tr><td>Vite</td></tr><tr><td>Tailwind CSS</td></tr><tr><td>shadcn-ui</td></tr>
+</table>
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
+---
 
-**Edit a file directly in GitHub**
+<div align="center">
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+<sub>Built by <a href="https://github.com/yeasin363317-tech">Yeasin Arafat</a> · Made in Bangladesh</sub>
 
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [OnSpace]() and click on Share -> Publish.
+</div>
